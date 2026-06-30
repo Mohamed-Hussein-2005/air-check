@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Air Check Pro | لوحة التحكم</title>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #0f172a;
+            --accent: #38bdf8;
+            --bg: #f8fafc;
+            --white: #ffffff;
+            --success: #22c55e;
+            --danger: #ef4444;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: var(--bg);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: var(--primary);
+            color: white;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s ease;
+        }
+
+        .sidebar h2 {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+            color: var(--accent);
+            text-align: center;
+        }
+
+        .nav-link {
+            padding: 12px 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--accent);
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+        }
+
+        .header-box {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            background: var(--white);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+
+        .card {
+            background: var(--white);
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            margin-bottom: 25px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th { text-align: right; color: #64748b; padding: 15px; border-bottom: 2px solid #f1f5f9; }
+        td { padding: 15px; border-bottom: 1px solid #f1f5f9; }
+
+        code { background: #f1f5f9; padding: 4px 8px; border-radius: 5px; font-family: monospace; color: #e11d48; }
+
+        .token-badge { background: #e0f2fe; color: #0369a1; padding: 4px 10px; border-radius: 6px; font-weight: bold; font-size: 0.85rem; }
+
+        .admin-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        input, select { padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; outline: none; font-family: 'Cairo'; }
+
+        .btn-add { background: var(--accent); color: var(--primary); border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: bold; grid-column: 1 / -1; }
+        .btn-delete { background: #fee2e2; color: var(--danger); border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+
+        .status-pill { padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; }
+        .status-pill.online { background: #dcfce7; color: #15803d; }
+        .status-pill.offline { background: #f1f5f9; color: #64748b; }
+
+        .salary-badge { background: #f0fdf4; color: #15803d; padding: 4px 10px; border-radius: 8px; font-weight: bold; }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; flex-direction: row; overflow-x: auto; height: auto; }
+            .sidebar h2 { display: none; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="sidebar">
+        <h2>Air Check Pro</h2>
+        <div class="nav-link active" id="link-live" onclick="switchTab('live')">📡 الرصد المباشر</div>
+        <div class="nav-link" id="link-finance" onclick="switchTab('finance')">💰 المحفظة والرواتب</div>
+        <div class="nav-link" id="link-crowd" onclick="switchTab('crowd')">📊 رادار الزحمة</div>
+        <div class="nav-link" id="link-database" onclick="switchTab('database')">📂 قاعدة البيانات</div>
+        <div class="nav-link" id="link-permissions" onclick="switchTab('permissions')">⚙️ صلاحيات الوصول</div>
+        <div class="nav-link" id="link-billing" onclick="switchTab('billing')">💳 الدفع والاشتراكات</div>
+        <div class="nav-link" id="link-reports" onclick="switchTab('reports')">📑 التقارير الذكية</div>
+        <div style="margin-top: auto;" class="nav-link" onclick="logout()">🚪 تسجيل الخروج</div>
+    </div>
+
+    <div class="main-content">
+        <div class="header-box">
+            <h1 id="pageTitle">لوحة التحكم</h1>
+            <span id="modelLabel" style="background:var(--primary); color:white; padding:5px 15px; border-radius:20px;">تحميل...</span>
+        </div>
+
+        <div id="tab-live" class="tab-content">
+            <div class="card">
+                <h3>المتواجدون الآن</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>الاسم</th>
+                            <th>التخصص</th>
+                            <th>وقت الحضور</th>
+                            <th>آخر رصد</th>
+                            <th>المدة</th>
+                            <th>الحالة</th>
+                        </tr>
+                    </thead>
+                    <tbody id="liveBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="tab-finance" class="tab-content" style="display:none;">
+            <div class="card">
+                <h3>المرتبات</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>الموظف</th>
+                            <th>سعر الساعة</th>
+                            <th>إجمالي الساعات</th>
+                            <th>المبلغ المستحق</th>
+                        </tr>
+                    </thead>
+                    <tbody id="financeBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="tab-crowd" class="tab-content" style="display:none;">
+            <div class="card">
+                <h3>تحليل كثافة التواجد</h3>
+                <canvas id="crowdChart" height="100"></canvas>
+            </div>
+        </div>
+
+        <div id="tab-database" class="tab-content" style="display:none;">
+            <div class="card">
+                <h3>إضافة موظف جديد</h3>
+                <div class="admin-controls">
+                    <input type="text" id="newName" placeholder="الاسم الكامل">
+                    <input type="text" id="newMac" placeholder="الرقم القومي">
+                    <input type="text" id="newExtra" placeholder="القسم / الوظيفة">
+                    <input type="email" id="newEmail" placeholder="البريد الإلكتروني">
+                    <input type="text" id="newPhone" placeholder="رقم الموبايل">
+                    <input type="text" id="newTeleID" placeholder="Telegram ID">
+                    <input type="number" id="hourRate" placeholder="سعر الساعة">
+                    <input type="number" id="overTimeRate" placeholder="سعر الأوفر تايم">
+                    <button class="btn-add" onclick="manualAdd()">➕ حفظ الموظف وتوليد الكود</button>
+                </div>
+                <h3>الموظفون المسجلون</h3>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>الاسم</th>
+                                <th>كود الحضور</th>
+                                <th>الرقم القومي</th>
+                                <th>الموبايل</th>
+                                <th>إجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fullDbBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-permissions" class="tab-content" style="display:none;">
+            <div class="card">
+                <h3>إعداد صلاحيات فريق العمل (HR / Managers)</h3>
+                <div class="admin-controls">
+                    <input type="text" id="adminName" placeholder="الاسم">
+                    <input type="email" id="adminEmail" placeholder="البريد الإلكتروني">
+                    <select id="adminRole">
+                        <option value="hr">HR (موارد بشرية)</option>
+                        <option value="manager">Manager (مدير قسم)</option>
+                    </select>
+                    <div style="grid-column: 1/-1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0;">
+                        <label><input type="checkbox" class="perm-check" value="view"> عرض فقط</label>
+                        <label><input type="checkbox" class="perm-check" value="edit"> تعديل البيانات</label>
+                        <label><input type="checkbox" class="perm-check" value="delete"> صلاحية الحذف</label>
+                        <label><input type="checkbox" class="perm-check" value="reports"> استخراج تقارير</label>
+                    </div>
+                    <button class="btn-add" onclick="saveAdminPermissions()">حفظ الصلاحيات وإرسال دعوة</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-billing" class="tab-content" style="display:none;">
+            <div class="card" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+                <div style="border: 2px solid #e2e8f0; padding: 20px; border-radius: 15px; text-align: center;">
+                    <h4>الفضية (Silver)</h4>
+                    <p>الميزات الأساسية + رصد مباشر</p>
+                    <button class="btn-add" style="background:#64748b; color:white;">خطة مفعلة</button>
+                </div>
+                <div style="border: 2px solid var(--accent); padding: 20px; border-radius: 15px; text-align: center;">
+                    <h4>الذهبية (Gold)</h4>
+                    <p>إشعارات تليجرام + واتساب</p>
+                    <button class="btn-add" onclick="alert('قم بالتواصل مع المبيعات للترقية الي الباقة الذهبية 01260053335 🪙')">ترقية الآن</button>
+                </div>
+                <div style="border: 2px solid #f59e0b; padding: 20px; border-radius: 15px; text-align: center;">
+                    <h4>الماسية (Diamond)</h4>
+                    <p>تقارير Excel & PDF + تحليلات ذكية</p>
+                    <button class="btn-add" style="background:#f59e0b; color:white;" onclick="alert('تواصل مع المبيعات للترقية للدياموند 01260053335 💎')">طلب ترقية</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-reports" class="tab-content" style="display:none;">
+    <div class="card">
+        <h3>مركز استخراج التقارير</h3>
+        <div class="admin-controls" style="grid-template-columns: 1fr; gap: 10px; margin-bottom: 20px;">
+             <button class="btn-add" style="background:#22c55e; color:white; width: 100%;" onclick="exportSalariesPDF()">📥 تحميل تقرير الرواتب الحالي (PDF)</button>
+        </div>
+
+        <div class="admin-controls" style="grid-template-columns: 1fr 1fr; gap: 15px;">
+            <button class="btn-add" style="background:#64748b; color:white;" onclick="handleExport('excel')">📥 تحميل تقرير كامل Excel</button>
+            <button class="btn-add" style="background:#ef4444; color:white;" onclick="handleExport('pdf')">📥 تحميل تقرير كامل PDF </button>
+        </div>
+        <p style="font-size: 12px; color: #64748b; margin-top: 15px;">* تقرير الرواتب (الزر الأخضر) متاح الآن للاستخدام.</p>
+    </div>
+</div>
+    </div>
+
+    <script>
+        // Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyBw_shEKYtSBOW7taRyeEoE7x1C_CJ_-sM",
+            databaseURL: "https://aircheck-system-default-rtdb.firebaseio.com"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        const role = localStorage.getItem('role');
+        const organization = localStorage.getItem('organization');
+        const currentModel = sessionStorage.getItem("businessModel") || organization || "company";
+        const modelNames = { company: "Companies", university: "Universities", gym: "Gyms", mall: "Malls" };
+        let firebasePath = "AirCheck/" + (modelNames[currentModel] || "Others");
+        
+        document.getElementById('modelLabel').innerText = "النظام: " + currentModel.toUpperCase();
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.nav-link').forEach(el => el.classList.remove('active'));
+            const targetTab = document.getElementById('tab-' + tab);
+            const targetLink = document.getElementById('link-' + tab);
+            if (targetTab) targetTab.style.display = 'block';
+            if (targetLink) targetLink.classList.add('active');
+            const titles = { live: "الرصد المباشر", finance: "المحفظة والرواتب", crowd: "رادار الزحمة", database: "قاعدة البيانات", permissions: "صلاحيات الوصول", billing: "الدفع والاشتراكات", reports: "التقارير الذكية" };
+            document.getElementById('pageTitle').innerText = titles[tab] || "لوحة التحكم";
+        }
+
+        function formatTime(timestamp) {
+            if (!timestamp || timestamp === "لم يرصد بعد") return "---";
+            return new Date(timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+        }
+
+        function calculateWorkHours(start, end) {
+            if (!start || !end || start === end) return { text: "0 ساعة", decimal: 0 };
+            const hrs = Math.abs(end - start) / 3600000;
+            return { text: `${Math.floor(hrs)}س و ${Math.floor((hrs % 1) * 60)}د`, decimal: hrs };
+        }
+
+        const ctx = document.getElementById('crowdChart').getContext('2d');
+        const crowdChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: ['8 AM', '11 AM', '2 PM', '5 PM', '8 PM', '11 PM'], datasets: [{ label: 'عدد المتواجدين', data: [0, 0, 0, 0, 0, 0], borderColor: '#38bdf8', fill: true, tension: 0.4 }] }
+        });
+
+       // --- 1. تعديل عرض الجدول (database.ref.on) ---
+database.ref(firebasePath).on('value', (snapshot) => {
+    const data = snapshot.val();
+    const liveBody = document.getElementById('liveBody');
+    const financeBody = document.getElementById('financeBody');
+    const fullDbBody = document.getElementById('fullDbBody');
+    liveBody.innerHTML = ''; financeBody.innerHTML = ''; fullDbBody.innerHTML = '';
+    let count = 0;
+
+    for (let key in data) {
+        const user = data[key];
+        const hourlyRate = parseFloat(user.hourRate || 0);
+        const walletBalance = parseFloat(user.totalWallet || 0);
+        
+      let displaySalary = walletBalance; 
+        
+        // --- التعديل هنا: لو الموظف أوفلاين، يعرض المدة المتسيفة في المحفظة ---
+        // ده السطر اللي هتغيره (شيل القديم وحط ده)
+let workText = (user.status === 'offline' && user.totalWorkDuration && !user.totalWorkDuration.includes('undefined')) 
+               ? user.totalWorkDuration 
+               : "---";
+
+        if (user.status === 'online') {
+            count++;
+            const work = calculateWorkHours(user.checkInTime || user.lastSeen, user.lastSeen);
+            workText = work.text; // لو أونلاين، يحسب لايف
+            displaySalary = walletBalance + (work.decimal * hourlyRate);
+            
+            liveBody.innerHTML += `<tr><td><strong>${user.name}</strong></td><td>${user.job || '---'}</td><td>${formatTime(user.checkInTime)}</td><td>${formatTime(user.lastSeen)}</td><td><small>${workText}</small></td><td><span class="status-pill online">🟢 متواجد</span></td></tr>`;
+        }
+
+        // في جدول المالية: بنعرض الكل، واللي مشي بيظهر مبلغه اللي متسيف في المحفظة
+        financeBody.innerHTML += `<tr><td><strong>${user.name}</strong></td><td>${hourlyRate} ج.م</td><td>${workText}</td><td><span class="salary-badge">${displaySalary.toFixed(2)} ج.م</span></td></tr>`;
+        
+        fullDbBody.innerHTML += `<tr><td><strong>${user.name}</strong></td><td><span class="token-badge">${user.attendance_token || 'بدون كود'}</span></td><td><code>${user.mac}</code></td><td>${user.phone || '---'}</td><td><button class="btn-delete" onclick="deleteMember('${key}')">حذف</button></td></tr>`;
+    }
+    crowdChart.data.datasets[0].data.shift();
+    crowdChart.data.datasets[0].data.push(count);
+    crowdChart.update();
+});
+
+       function manualAdd() {
+    const name = document.getElementById('newName').value;
+    const mac = document.getElementById('newMac').value;
+    const token = "AIR-" + Math.floor(100000 + Math.random() * 900000); 
+    
+    if (!name || !mac) return alert("البيانات ناقصة!");
+    
+    database.ref(firebasePath + '/' + token).set({
+        name: name, 
+        mac: mac.toUpperCase(), 
+        attendance_token: token,
+        job: document.getElementById('newExtra').value, 
+        email: document.getElementById('newEmail').value,
+        phone: document.getElementById('newPhone').value, 
+        telegramId: document.getElementById('newTeleID').value,
+        hourRate: document.getElementById('hourRate').value || 0,
+        // --- السطر اللي كان ناقص هو ده ---
+        overtimeRate: document.getElementById('overTimeRate').value || 0, 
+        // ---------------------------------
+        status: "offline", 
+        lastSeen: "لم يرصد بعد"
+    }).then(() => {
+        database.ref('AirCheck/Tokens/' + token).set((modelNames[currentModel] || "Others") + "/" + token);
+        alert("تمت الإضافة! الكود: " + token);
+    });
+}
+
+        function deleteMember(tokenKey) {
+            if (confirm("حذف؟")) {
+                database.ref(firebasePath + '/' + tokenKey).remove();
+                database.ref('AirCheck/Tokens/' + tokenKey).remove();
+            }
+        }
+
+        function saveAdminPermissions() {
+            const email = document.getElementById('adminEmail').value;
+            database.ref('AirCheck/Admins/' + btoa(email).replace(/=/g, "")).set({
+                name: document.getElementById('adminName').value, email: email,
+                role: document.getElementById('adminRole').value, status: "pending"
+            }).then(() => alert("تم الحفظ!"));
+        }
+
+        function handleExport(type) { alert("ميزة " + type.toUpperCase() + " للدياموند فقط"); switchTab('billing'); }
+        function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+
+  function exportSalariesPDF() {
+    const element = document.getElementById('tab-finance'); 
+    
+    if(!element) {
+        alert("خطأ: لم يتم العثور على جدول المالية");
+        return;
+    }
+
+    // --- الحل السحري للفراغ: إظهار العنصر مؤقتاً للتصوير ---
+    const originalStyle = element.style.display;
+    element.style.display = 'block'; 
+
+    const opt = {
+        margin:       10,
+        filename:     `تقرير_رواتب_AirCheck_${new Date().toLocaleDateString('ar-EG')}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { 
+            scale: 2, 
+            useCORS: true, 
+            logging: false,
+            letterRendering: true 
+        },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+
+    // تنفيذ التحميل
+    html2pdf().set(opt).from(element).save().then(() => {
+        // إرجاع الحالة كما كانت (إخفاء التبويب تاني)
+        element.style.display = originalStyle;
+    });
+}
+
+        // Logic الانصراف التلقائي مع تليجرام
+        const googleScriptUrl = "https://script.google.com/macros/s/AKfycbyNTZ8ww8Wu5eIs-VM2kMr4Rp8Nl-0hRCLmXB0X_DYXkMCUga88WUnY-NZ9Ce7r65M/exec";
+        const managerId = "8664271196";
+        const groupId = "-5042693054";
+
+ // --- 2. تعديل لوجيك الانصراف التلقائي عشان يسيف الفلوس في المحفظة ---
+setInterval(() => {
+    database.ref(firebasePath).once('value', (snapshot) => {
+        const data = snapshot.val();
+        const now = Date.now();
+        const tenMinutes = 10 * 60 * 1000; 
+
+        for (let key in data) {
+            const user = data[key];
+            if (user.status === 'online' && user.lastSeen && user.lastSeen !== "لم يرصد بعد") {
+                if (now - user.lastSeen > tenMinutes) {
+                    
+                    const lastSeenDate = new Date(user.lastSeen);
+                    const checkInTime = user.checkInTime || user.lastSeen;
+                    
+                    // حساب فلوس الجلسة دي قبل ما نقفلها
+                    const work = calculateWorkHours(checkInTime, user.lastSeen);
+                    const sessionEarnings = work.decimal * parseFloat(user.hourRate || 0);
+                    const newWalletTotal = (parseFloat(user.totalWallet || 0) + sessionEarnings).toFixed(2);
+
+                    const checkoutTime = lastSeenDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                    const checkoutDate = lastSeenDate.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' });
+
+                    const adminMsg = `🚪 إشعار انصراف 🚪\n\n👤 الاسم: ${user.name}\n💼 القسم: ${user.job || 'عام'}\n📅 التاريخ: ${checkoutDate}\n⏰ ميعاد الانصراف: ${checkoutTime}\n💰 مستحقات اليوم: ${sessionEarnings.toFixed(2)} ج.م\n✅ تم إضافة المبلغ للراتب.`;
+
+                    // حساب المدة بتنسيق نصي (ساعات ودقائق) عشان نثبتها
+const finalDurationText = work.text; // إحنا بنسيف النص الجاهز اللي الدالة طلعته أصلاً
+
+// تحديث الفايربيز
+database.ref(firebasePath + '/' + key).update({
+    status: 'offline',
+    totalWallet: newWalletTotal, // الفلوس اتسيفت
+    totalWorkDuration: finalDurationText, // المدة اتسيفت هنا خلاص
+    lastSeen: user.lastSeen
+});
+
+                    // إرسال الإشعارات
+                    const finalAdminMsg = encodeURIComponent(adminMsg);
+                    fetch(`${googleScriptUrl}?chatId=${managerId}&text=${finalAdminMsg}`);
+                    fetch(`${googleScriptUrl}?chatId=${groupId}&text=${finalAdminMsg}`);
+
+                    if (user.telegramId) {
+                        const userMsg = `✨ مع السلامة يا ${user.name} ✨\n✅ انصرافك: ${checkoutTime}\n💰 تم إضافة ${sessionEarnings.toFixed(2)} ج.م لراتبك.\nنتمنى لك وقتاً ممتعاً! 👋`;
+                        fetch(`${googleScriptUrl}?chatId=${user.telegramId}&text=${encodeURIComponent(userMsg)}`);
+                    }
+                }
+            }
+        }
+    });
+}, 30000);
+    </script>
+</body>
+</html>

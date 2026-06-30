@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Air Check | Smart Solutions Ecosystem</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0f172a;
+            --accent: #38bdf8;
+            --bg: #f1f5f9;
+            --white: #ffffff;
+            --card-bg: #1e293b;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--primary);
+            color: white;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-y: auto;
+        }
+
+        .container {
+            text-align: center;
+            max-width: 1200px;
+            width: 95%;
+            padding: 40px;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            color: var(--accent);
+            font-size: 3.5rem;
+            margin-bottom: 10px;
+            font-weight: 800;
+            animation: fadeInDown 1s ease;
+        }
+
+        p.subtitle {
+            color: #94a3b8;
+            font-size: 1.3rem;
+            margin-bottom: 50px;
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Grid - Responsive */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px;
+            margin-top: 40px;
+        }
+
+        .model-card {
+            background: var(--card-bg);
+            padding: 40px 20px;
+            border-radius: 24px;
+            cursor: pointer;
+            transition: 0.4s ease;
+            border: 3px solid transparent;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+        }
+
+        .model-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-10px);
+            background: #2a3a55;
+        }
+
+        /* ستايل للكارت المختار */
+        .model-card.active {
+            border-color: var(--accent);
+            background: #2a3a55;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+        }
+
+        .icon {
+            font-size: 60px;
+            margin-bottom: 20px;
+            display: block;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
+        }
+
+        h3 {
+            font-size: 1.6rem;
+            margin-bottom: 10px;
+            color: var(--accent);
+        }
+
+        small {
+            color: #cbd5e1;
+            font-size: 1rem;
+        }
+
+        .btn-start {
+            background: var(--accent);
+            color: var(--primary);
+            padding: 18px 50px;
+            border-radius: 50px;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 1.3rem;
+            display: inline-block;
+            margin-top: 50px;
+            transition: 0.3s;
+            cursor: pointer;
+            border: none;
+        }
+
+        .btn-start:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.6);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>Air Check Pro 🚀</h1>
+        <p class="subtitle">اختار نوع المنشأة عشان نجهزلك لوحة التحكم الذكية</p>
+
+        <div class="grid">
+            <div class="model-card" onclick="selectModel('company', this)">
+                <span class="icon">🏢</span>
+                <h3>شركات ومصانع</h3>
+                <small>رواتب، أوفرتايم، حضور</small>
+            </div>
+
+            <div class="model-card" onclick="selectModel('mall', this)">
+                <span class="icon">🛒</span>
+                <h3>مولات وهايبرات</h3>
+                <small>زحمة، زوار، إحصائيات</small>
+            </div>
+
+            <div class="model-card" onclick="selectModel('university', this)">
+                <span class="icon">🏫</span>
+                <h3>جامعات ومعاهد</h3>
+                <small>غياب، مواد، ملف الطالب</small>
+            </div>
+
+            <div class="model-card" onclick="selectModel('gym', this)">
+                <span class="icon">🏋️</span>
+                <h3>أندية وجيمات</h3>
+                <small>اشتراكات، مواعيد، حضور</small>
+            </div>
+
+            <div class="model-card" onclick="selectModel('hotel', this)">
+                <span class="icon">🏨</span>
+                <h3>فنادق وقرى سياحية</h3>
+                <small>نزلاء، غرف، خدمات</small>
+            </div>
+        </div>
+
+        <button class="btn-start" onclick="proceed()">ابدأ الآن</button>
+    </div>
+
+    <script>
+        let selected = "";
+
+        function selectModel(model, element) {
+            selected = model;
+            sessionStorage.setItem("businessModel", model);
+            localStorage.setItem("organization", model);
+
+            // إزالة الـ active من كل الكروت وإضافته للي ضغطنا عليه
+            document.querySelectorAll('.model-card').forEach(card => card.classList.remove('active'));
+            element.classList.add('active');
+
+            console.log("Selected Model: " + model);
+        }
+
+        function proceed() {
+            if (!selected) {
+                alert("اختار نوع النشاط الأول يا هندسة");
+                return;
+            }
+            window.location.href = "role_selection.html";
+        }
+    </script>
+</body>
+
+</html>

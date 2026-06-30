@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Air Check | إتمام التسجيل الاحترافي</title>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0f172a;
+            --accent: #38bdf8;
+            --white: #ffffff;
+            --input-bg: #1e293b;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: var(--primary);
+            color: white;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .register-container {
+            background: #1e293b;
+            padding: 40px;
+            border-radius: 24px;
+            width: 100%;
+            max-width: 850px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            border: 1px solid #334155;
+            animation: fadeIn 0.5s ease;
+        }
+
+        h2 {
+            color: var(--accent);
+            text-align: center;
+            margin-bottom: 5px;
+            font-size: 2rem;
+            font-weight: 800;
+        }
+
+        p.desc {
+            text-align: center;
+            color: #94a3b8;
+            margin-bottom: 30px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 0.9rem;
+            color: #38bdf8;
+            font-weight: 700;
+        }
+
+        input {
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: white;
+            font-family: 'Cairo';
+            transition: 0.3s;
+        }
+
+        input:focus {
+            border-color: var(--accent);
+            outline: none;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .section-title {
+            grid-column: 1 / -1;
+            color: #64748b;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 5px;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .btn-submit {
+            background: var(--accent);
+            color: var(--primary);
+            padding: 18px;
+            border-radius: 12px;
+            border: none;
+            font-weight: 800;
+            font-size: 1.2rem;
+            cursor: pointer;
+            margin-top: 30px;
+            width: 100%;
+            transition: 0.3s;
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(56, 189, 248, 0.4);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="register-container">
+        <h2 id="regTitle">إنشاء الحساب</h2>
+        <p class="desc" id="regDesc">برجاء استكمال البيانات المطلوبة لتفعيل الحساب</p>
+
+        <div class="form-grid" id="dynamicFields">
+            <div class="section-title">البيانات الأساسية</div>
+            
+            <div class="input-group full-width">
+                <label>كود الانضمام </label>
+                <input type="text" id="joinToken" placeholder="مثال: AIR-XXXXXX" style="border: 2px solid var(--accent);">
+            </div>
+
+            <div class="input-group">
+                <label>الاسم الكامل</label>
+                <input type="text" id="name" placeholder="مثال: محمد حسين">
+            </div>
+            <div class="input-group">
+                <label>رقم الموبايل</label>
+                <input type="text" id="phone" placeholder="01xxxxxxxxx">
+            </div>
+            <div class="input-group full-width">
+                <label>البريد الإلكتروني</label>
+                <input type="email" id="email" placeholder="name@example.com">
+            </div>
+
+            <div id="extraTitle" class="section-title">بيانات إضافية</div>
+        </div>
+
+        <button class="btn-submit" onclick="handleRegistration()">حفظ البيانات وتفعيل الحساب 🚀</button>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBw_shEKYtSBOW7taRyeEoE7x1C_CJ_-sM",
+            databaseURL: "https://aircheck-system-default-rtdb.firebaseio.com"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        const model = sessionStorage.getItem("businessModel") || "company";
+        const role = sessionStorage.getItem("userRole") || "employee";
+        const dynamicFields = document.getElementById('dynamicFields');
+
+        const titles = { company: "بوابة الشركات", university: "بوابة الجامعات", hotel: "بوابة الفنادق", mall: "بوابة المولات", gym: "بوابة الأندية" };
+        document.getElementById('regTitle').innerText = titles[model] || "إتمام التسجيل";
+
+        function buildUI() {
+            let html = '';
+            // التحقق لو الشخص مدير أو صاحب عمل أو HR
+            const isManagerial = (role === 'owner' || role === 'hr' || role === 'admin' || role === 'manager');
+
+            if (isManagerial) {
+                // إخفاء سكشن البيانات الإضافية تماماً للمديرين
+                document.getElementById('extraTitle').style.display = 'none';
+                document.getElementById('regDesc').innerText = "مرحباً بك، برجاء تأكيد بياناتك للدخول للوحة التحكم";
+                return;
+            }
+
+            // للموظفين والطلاب فقط يظهر الآتي (بدون كود داخلي)
+            if (model === 'company') {
+                html += `<div class="input-group full-width"><label>القسم</label><input type="text" id="dept" placeholder="إدارة الإنتاج"></div>`;
+            } else if (model === 'university') {
+                if (role === 'student') {
+                    html += `
+                        <div class="input-group"><label>الرقم القومي</label><input type="text" id="nationalId" maxlength="14"></div>
+                        <div class="input-group"><label>التخصص (القسم)</label><input type="text" id="major" placeholder="اتصالات"></div>
+                        <div class="input-group"><label>الفرقة الدراسية</label><input type="text" id="level" placeholder="الثانية"></div>
+                    `;
+                } else {
+                    html += `
+                        <div class="input-group"><label>المسمى الوظيفي</label><input type="text" id="jobTitle"></div>
+                        <div class="input-group"><label>القسم الأكاديمي</label><input type="text" id="dept"></div>
+                    `;
+                }
+            } else if (model === 'hotel' || model === 'mall') {
+                html += `<div class="input-group full-width"><label>رقم الغرفة / المحل</label><input type="text" id="locationId"></div>`;
+            }
+            dynamicFields.innerHTML += html;
+        }
+        buildUI();
+
+        function handleRegistration() {
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+            const joinToken = document.getElementById('joinToken').value.trim().toUpperCase();
+
+            if (!name || !joinToken) return alert("من فضلك أدخل الاسم وكود الانضمام!");
+
+            const pathMap = { company: "Companies", university: "Universities", hotel: "Hotels", mall: "Malls", gym: "Gyms" };
+            const subPath = pathMap[model] || "Others";
+            const fullPath = "AirCheck/" + subPath + "/" + joinToken;
+
+            database.ref(fullPath).once('value').then((snapshot) => {
+                if (snapshot.exists()) {
+                    const userData = {
+                        name: name,
+                        email: email,
+                        phone: document.getElementById('phone').value,
+                        registered: true, 
+                        timestamp: Date.now()
+                    };
+
+                    const inputs = document.querySelectorAll('#dynamicFields input');
+                    inputs.forEach(inp => {
+                        if (inp.id && inp.value && !['name', 'email', 'phone', 'joinToken'].includes(inp.id)) {
+                            userData[inp.id] = inp.value;
+                        }
+                    });
+
+                    database.ref(fullPath).update(userData).then(() => {
+                        alert("تم تحديث بيانات الحساب بنجاح!");
+                        sessionStorage.setItem("userToken", joinToken);
+                        sessionStorage.setItem("userPath", subPath);
+
+                        if (role === 'owner' || role === 'hr' || role === 'admin' || role === 'manager') {
+                            window.location.href = "dashboard.html";
+                        } else {
+                            window.location.href = "profile.html";
+                        }
+                    });
+                } else {
+                    alert("خطأ: كود الانضمام غير صحيح!");
+                }
+            }).catch(err => alert("خطأ في الاتصال: " + err.message));
+        }
+    </script>
+</body>
+
+</html>

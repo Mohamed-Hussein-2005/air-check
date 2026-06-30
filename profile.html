@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Air Check | لوحة الموظف</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #0f172a; --accent: #38bdf8; --bg: #f1f5f9; --card: #ffffff; }
+        body { font-family: 'Cairo', sans-serif; background: var(--bg); margin: 0; padding: 15px; color: var(--primary); }
+        .container { max-width: 650px; margin: 0 auto; }
+        
+        .profile-header { background: var(--primary); color: white; padding: 40px 20px; border-radius: 30px; text-align: center; box-shadow: 0 15px 30px rgba(15, 23, 42, 0.2); margin-bottom: -50px; position: relative; z-index: 1; }
+        .user-img { width: 90px; height: 90px; background: var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 15px; font-size: 45px; border: 5px solid rgba(255,255,255,0.1); }
+        .status-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 20px; border-radius: 50px; font-weight: 700; font-size: 14px; margin-top: 10px; }
+        .online { background: #10b981; color: white; box-shadow: 0 0 15px rgba(16, 185, 129, 0.4); }
+        .offline { background: #ef4444; color: white; }
+
+        .content-area { background: var(--bg); padding-top: 70px; }
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: var(--card); padding: 18px; border-radius: 20px; text-align: center; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+        .stat-card h4 { margin: 0; color: #64748b; font-size: 12px; font-weight: 600; }
+        .stat-card p { margin: 8px 0 0; font-size: 17px; font-weight: 800; color: var(--primary); }
+        .full { grid-column: 1 / -1; }
+
+        .section-card { background: var(--card); border-radius: 20px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .section-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; border-right: 5px solid var(--accent); padding-right: 12px; }
+        .section-title h3 { margin: 0; font-size: 16px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+        th { background: #f8fafc; color: #64748b; padding: 12px 8px; text-align: center; }
+        td { padding: 12px 8px; border-bottom: 1px solid #f1f5f9; text-align: center; font-weight: 600; }
+
+        .btn-action { width: 100%; padding: 14px; border-radius: 12px; border: none; font-family: 'Cairo'; font-weight: 700; cursor: pointer; transition: 0.3s; margin-top: 10px; }
+        .btn-pdf { background: #0f172a; color: white; }
+        .btn-vacation { background: var(--accent); color: var(--primary); }
+        .btn-logout { background: #fee2e2; color: #ef4444; margin-top: 30px; }
+
+        .error-container { text-align: center; margin-top: 100px; }
+        .error-container h2 { color: #ef4444; font-weight: 900; }
+    </style>
+</head>
+<body>
+
+<div id="mainContent">
+    <div class="container" id="profileReport">
+        <div class="profile-header">
+            <div class="user-img">👤</div>
+            <h2 id="userName" style="margin:0; font-size: 24px; font-weight: 900;">تحميل...</h2>
+            <p id="userRoleBadge" style="margin:5px 0; opacity: 0.7; font-weight: 600;">--</p>
+            <div id="statusBadge" class="status-pill offline">خارج الرادار ❌</div>
+            <div style="margin-top: 15px; font-size: 12px; font-weight: bold; background: rgba(255,255,255,0.1); display: inline-block; padding: 4px 12px; border-radius: 8px;">
+                كود الحضور: <span id="userTokenDisplay" style="color:var(--accent)">----</span>
+            </div>
+        </div>
+
+        <div class="content-area">
+            <div class="info-grid">
+                <div class="stat-card"><h4>الوظيفة</h4><p id="job">--</p></div>
+                <div class="stat-card"><h4>مستحقاتي</h4><p id="dailyEarnings" style="color:#10b981">0.00 ج.م</p></div>
+                <div class="stat-card"><h4>سعر الساعة</h4><p id="rate">0 ج.م</p></div>
+                <div class="stat-card"><h4>سعر الأوفر تايم</h4><p id="overtimeRate">0 ج.م</p></div>
+                <div class="stat-card"><h4>رقم الموبايل</h4><p id="phone">--</p></div>
+                <div class="stat-card"><h4>خصوماتي</h4><p id="deductions" style="color:#ef4444">0 ج.م</p></div>
+                <div class="stat-card full"><h4>البريد الإلكتروني</h4><p id="email">--</p></div>
+            </div>
+
+            <div class="section-card">
+                <div class="section-title">
+                    <h3>📊 سجل الحضور اليومي</h3>
+                    <button class="btn-pdf" style="width:auto; padding: 5px 15px; font-size: 11px;" onclick="downloadPDF()">تحميل PDF</button>
+                </div>
+                <table>
+                    <thead>
+                        <tr><th>اليوم</th><th>الحضور</th><th>الانصراف</th><th>المدة</th></tr>
+                    </thead>
+                    <tbody id="attendanceTable">
+                        <tr><td colspan="4">جاري جلب البيانات...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="section-card">
+                <div class="section-title"><h3>📅 طلب إجازة رسمي</h3></div>
+                <div style="display:flex; flex-direction:column; gap:10px;">
+                    <input type="date" id="vacationDate" style="padding:12px; border-radius:10px; border:1px solid #ddd; font-family:'Cairo'; text-align:center;">
+                    <button class="btn-action btn-vacation" onclick="submitVacation()">إرسال الطلب للمدير</button>
+                </div>
+            </div>
+
+            <button class="btn-action btn-logout" onclick="logout()">تسجيل الخروج</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyBw_shEKYtSBOW7taRyeEoE7x1C_CJ_-sM",
+        databaseURL: "https://aircheck-system-default-rtdb.firebaseio.com"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    const userToken = sessionStorage.getItem("userToken");
+    const userPath = sessionStorage.getItem("userPath") || "Companies"; 
+    
+    if (!userToken) {
+        document.getElementById('mainContent').innerHTML = `
+            <div class="error-container">
+                <h2>مفيش توكن مسجل</h2>
+                <button class="btn-action btn-pdf" style="width:auto; padding:10px 30px" onclick="window.location.href='index.html'">العودة للتسجيل</button>
+            </div>`;
+    }
+
+    const dbPath = `AirCheck/${userPath}/${userToken}`;
+    let liveInterval = null;
+
+    function formatDuration(ms) {
+        if (!ms || ms < 0) return "0 دقيقة";
+        let totalMinutes = Math.floor(ms / 60000);
+        let hours = Math.floor(totalMinutes / 60);
+        let minutes = totalMinutes % 60;
+        if (hours > 0) return `${hours} ساعة و ${minutes} دقيقة`;
+        return `${minutes} دقيقة`;
+    }
+
+    database.ref(dbPath).on('value', (snapshot) => {
+        const user = snapshot.val();
+        if (!user) return;
+
+        document.getElementById('userName').innerText = user.name;
+        document.getElementById('userRoleBadge').innerText = `${user.job || user.role || 'عضو'} | Air Check`;
+        document.getElementById('userTokenDisplay').innerText = user.attendance_token;
+        document.getElementById('job').innerText = user.job || user.dept || user.major || '--';
+        document.getElementById('rate').innerText = (user.hourRate || 0) + " ج.م";
+        document.getElementById('overtimeRate').innerText = (user.overtimeRate || 0) + " ج.م";
+        document.getElementById('deductions').innerText = (user.dailyDeductions || 0) + " ج.م";
+        document.getElementById('phone').innerText = user.phone || '--';
+        document.getElementById('email').innerText = user.email || '--';
+
+        const badge = document.getElementById('statusBadge');
+        if (liveInterval) clearInterval(liveInterval);
+
+        if (user.status === 'online') {
+            badge.innerText = "داخل الرادار الآن ✅";
+            badge.className = "status-pill online";
+            
+            if (user.checkInTime) {
+                const updateLogic = () => {
+                    let diffMs = Date.now() - user.checkInTime;
+                    let diffHours = diffMs / 3600000;
+                    let money = (diffHours * (user.hourRate || 0)).toFixed(2);
+                    
+                    document.getElementById('dailyEarnings').innerText = money + " ج.م";
+                    // تثبيت الفلوس ووقت الحضور الثابت في Firebase
+                    database.ref(dbPath).update({ 
+                        lastFinalEarnings: money,
+                        stableCheckIn: user.checkInTime 
+                    });
+                };
+                updateLogic();
+                liveInterval = setInterval(updateLogic, 60000);
+            }
+        } else {
+            badge.innerText = "خارج نطاق الرادار ❌";
+            badge.className = "status-pill offline";
+            document.getElementById('dailyEarnings').innerText = (user.lastFinalEarnings || "0.00") + " ج.م";
+        }
+
+        const formatT = (t) => t ? new Date(t).toLocaleTimeString('ar-EG', {hour:'2-digit', minute:'2-digit'}) : '--:--';
+        const today = new Date().toLocaleDateString('ar-EG', {weekday: 'long', day: 'numeric', month: 'long'});
+        
+        // استخدام الوقت الثابت stableCheckIn عند الخروج لضمان عدم ضياع البيانات
+        let startTime = (user.status === 'online') ? user.checkInTime : (user.stableCheckIn || user.checkInTime);
+        let endTime = user.lastSeen;
+        let workDurationStr = "--";
+
+        if(startTime && endTime) {
+            let durationMs = Math.abs(endTime - startTime);
+            workDurationStr = formatDuration(durationMs);
+        }
+
+        document.getElementById('attendanceTable').innerHTML = `
+            <tr>
+                <td>${today}</td>
+                <td><span style="color:#10b981">${formatT(startTime)}</span></td>
+                <td><span style="color:#ef4444">${user.status === 'offline' ? formatT(endTime) : 'رصد مستمر'}</span></td>
+                <td>${workDurationStr}</td>
+            </tr>`;
+    });
+
+    function submitVacation() {
+        const dateInput = document.getElementById('vacationDate').value;
+        if (!dateInput) return alert("حدد التاريخ أولاً");
+        const dateObj = new Date(dateInput);
+        const dayName = dateObj.toLocaleDateString('ar-EG', { weekday: 'long' });
+        const fullDate = dateObj.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+        const msg = encodeURIComponent(`📅 طلب إجازة رسمي 📅\n👤 الموظف: ${document.getElementById('userName').innerText}\n🗓 اليوم: ${dayName}\n📅 التاريخ: ${fullDate}`);
+        fetch(`https://script.google.com/macros/s/AKfycbyNTZ8ww8Wu5eIs-VM2kMr4Rp8Nl-0hRCLmXB0X_DYXkMCUga88WUnY-NZ9Ce7r65M/exec?chatId=8664271196&text=${msg}`);
+        fetch(`https://script.google.com/macros/s/AKfycbyNTZ8ww8Wu5eIs-VM2kMr4Rp8Nl-0hRCLmXB0X_DYXkMCUga88WUnY-NZ9Ce7r65M/exec?chatId=-5042693054&text=${msg}`);
+        alert("تم الإرسال بنجاح ✅");
+    }
+
+    function downloadPDF() {
+        const element = document.getElementById('profileReport');
+        const opt = { margin: 10, filename: `تقرير_${document.getElementById('userName').innerText}.pdf`, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } };
+        html2pdf().set(opt).from(element).save();
+    }
+
+    function logout() { sessionStorage.clear(); window.location.href = "index.html"; }
+</script>
+</body>
+</html>
